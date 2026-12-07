@@ -7,6 +7,8 @@ import type { Attribute, ThemeProviderProps, UseThemeProps } from './types'
 const colorSchemes = ['light', 'dark']
 const MEDIA = '(prefers-color-scheme: dark)'
 const isServer = typeof window === 'undefined'
+// useLayoutEffect warns during server rendering in React < 19
+const useIsomorphicLayoutEffect = isServer ? React.useEffect : React.useLayoutEffect
 const ThemeContext = React.createContext<UseThemeProps | undefined>(undefined)
 const defaultContext: UseThemeProps = { setTheme: _ => { }, themes: [] }
 
@@ -145,8 +147,9 @@ const Theme = ({
     return () => window.removeEventListener('storage', handleStorage)
   }, [setTheme])
 
-  // Whenever theme or forcedTheme changes, apply it
-  React.useEffect(() => {
+  // Whenever theme or forcedTheme changes, apply it before the browser paints.
+  // React strips <html> attributes when it client-renders the root after a hydration error.
+  useIsomorphicLayoutEffect(() => {
     applyTheme(forcedTheme ?? theme)
   }, [forcedTheme, theme])
 

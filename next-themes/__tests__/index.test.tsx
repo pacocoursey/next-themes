@@ -500,3 +500,50 @@ describe('inline script', () => {
     expect(document.querySelector('script[data-test="1234"]')).toBeTruthy()
   })
 })
+
+describe('apply theme before paint', () => {
+  // Layout effects of a later sibling run after the provider's layout effects in the same
+  // commit, before the browser paints. Whatever the probe sees is what the first frame shows.
+  const PaintProbe = ({ onCommit }: { onCommit: (theme: string | null) => void }) => {
+    React.useLayoutEffect(() => {
+      onCommit(document.documentElement.getAttribute('data-theme'))
+    })
+    return null
+  }
+
+  test('applies the theme in the commit that mounts the provider', () => {
+    localStorageMock.setItem('theme', 'dark')
+    const committed: (string | null)[] = []
+
+    render(
+      <>
+        <ThemeProvider />
+        <PaintProbe onCommit={theme => committed.push(theme)} />
+      </>
+    )
+
+    expect(committed[0]).toBe('dark')
+  })
+
+  test('applies a changed forcedTheme in the same commit', () => {
+    const committed: (string | null)[] = []
+    const onCommit = (theme: string | null) => committed.push(theme)
+
+    const { rerender } = render(
+      <>
+        <ThemeProvider defaultTheme="light" forcedTheme="light" />
+        <PaintProbe onCommit={onCommit} />
+      </>
+    )
+    committed.length = 0
+
+    rerender(
+      <>
+        <ThemeProvider defaultTheme="light" forcedTheme="dark" />
+        <PaintProbe onCommit={onCommit} />
+      </>
+    )
+
+    expect(committed[0]).toBe('dark')
+  })
+})

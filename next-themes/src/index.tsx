@@ -210,6 +210,12 @@ export const ThemeScript = React.memo(
 
     return (
       <script
+        // React 19 warns when a client render creates an executable <script>
+        // ("Encountered a script tag while rendering React component"). The
+        // script only has to run once, from the server-rendered HTML, so on
+        // the client it is rendered as an inert data block. `type` comes
+        // before the spread so an explicit `scriptProps.type` still wins.
+        type={typeof window === 'undefined' ? undefined : 'text/plain'}
         {...scriptProps}
         suppressHydrationWarning
         nonce={typeof window === 'undefined' ? nonce : ''}

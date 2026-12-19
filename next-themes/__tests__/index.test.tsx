@@ -499,4 +499,29 @@ describe('inline script', () => {
 
     expect(document.querySelector('script[data-test="1234"]')).toBeTruthy()
   })
+
+  test('renders the script as an inert data block on the client', () => {
+    // React 19 warns about executable <script> tags created by a client render.
+    act(() => {
+      render(
+        <ThemeProvider defaultTheme="light">
+          <HelperComponent />
+        </ThemeProvider>
+      )
+    })
+
+    expect(document.querySelector('script')?.getAttribute('type')).toBe('text/plain')
+  })
+
+  test('lets scriptProps override the script type', () => {
+    act(() => {
+      render(
+        <ThemeProvider defaultTheme="light" scriptProps={{ type: 'text/javascript' }}>
+          <HelperComponent />
+        </ThemeProvider>
+      )
+    })
+
+    expect(document.querySelector('script')?.getAttribute('type')).toBe('text/javascript')
+  })
 })

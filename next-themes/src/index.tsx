@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { script } from './script'
+import { getStoredTheme, script } from './script'
 import type { Attribute, ThemeProviderProps, UseThemeProps } from './types'
 
 const colorSchemes = ['light', 'dark']
@@ -45,7 +45,11 @@ const Theme = ({
   nonce,
   scriptProps
 }: ThemeProviderProps) => {
-  const [theme, setThemeState] = React.useState(() => getTheme(storageKey, defaultTheme))
+  const resolveStoredTheme = (stored: string | null) =>
+    getStoredTheme(stored, defaultTheme, attribute, value)
+  const [theme, setThemeState] = React.useState(() =>
+    isServer ? undefined : resolveStoredTheme(getTheme(storageKey))
+  )
   const [resolvedTheme, setResolvedTheme] = React.useState(() => theme === 'system' ? getSystemTheme() : theme)
   const attrs = !value ? themes : Object.values(value)
 
@@ -137,7 +141,7 @@ const Theme = ({
       if (!e.newValue) {
         setTheme(defaultTheme)
       } else {
-        setThemeState(e.newValue) // Direct state update to avoid loops
+        setThemeState(resolveStoredTheme(e.newValue)) // Direct state update to avoid loops
       }
     }
 
@@ -213,22 +217,22 @@ export const ThemeScript = React.memo(
         {...scriptProps}
         suppressHydrationWarning
         nonce={typeof window === 'undefined' ? nonce : ''}
-        dangerouslySetInnerHTML={{ __html: `(${script.toString()})(${scriptArgs})` }}
+        dangerouslySetInnerHTML={{
+          __html: `(${script.toString()})(${getStoredTheme.toString()},${scriptArgs})`
+        }}
       />
     )
   }
 )
 
 // Helpers
-const getTheme = (key: string, fallback?: string) => {
-  if (isServer) return undefined
-  let theme
+const getTheme = (key: string) => {
   try {
-    theme = localStorage.getItem(key) || undefined
+    return localStorage.getItem(key)
   } catch (e) {
     // Unsupported
+    return null
   }
-  return theme || fallback
 }
 
 const disableAnimation = (nonce?: string) => {

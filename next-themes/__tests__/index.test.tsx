@@ -170,6 +170,56 @@ describe('storage', () => {
     expect(window.localStorage.setItem).toBeCalledTimes(1)
     expect(window.localStorage.getItem('theme')).toBe('dark')
   })
+
+  test('falls back to the default theme for an invalid stored class', () => {
+    localStorageMock.setItem('theme', 'dark light')
+
+    const { result } = renderHook(() => useTheme(), {
+      wrapper: makeWrapper({ attribute: 'class', defaultTheme: 'dark' })
+    })
+
+    expect(result.current.theme).toBe('dark')
+    expect(document.documentElement.className).toBe('dark')
+    expect(localStorageMock.getItem('theme')).toBe('dark light')
+  })
+
+  test('falls back to system for an invalid class from another tab and keeps syncing', () => {
+    localStorageMock.setItem('theme', 'dark')
+    const { result } = renderHook(() => useTheme(), {
+      wrapper: makeWrapper({ attribute: ['data-theme', 'class'] })
+    })
+
+    const sync = (newValue: string) =>
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key: 'theme', newValue }))
+      })
+
+    sync('dark\tlight')
+    expect(result.current.theme).toBe('system')
+    expect(document.documentElement.className).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(localStorageMock.getItem('theme')).toBe('dark')
+
+    sync('dark')
+    expect(document.documentElement.className).toBe('dark')
+  })
+
+  test('allows spaces in stored theme names mapped to a single class', () => {
+    localStorageMock.setItem('theme', 'deep blue')
+    const { result } = renderHook(() => useTheme(), {
+      wrapper: makeWrapper({ attribute: 'class', value: { 'deep blue': 'deep-blue' } })
+    })
+
+    expect(result.current.theme).toBe('deep blue')
+    expect(document.documentElement.className).toBe('deep-blue')
+  })
+
+  test('allows spaces in stored themes for data attributes', () => {
+    localStorageMock.setItem('theme', 'deep blue')
+    render(<ThemeProvider attribute="data-theme" />)
+
+    expect(document.documentElement.dataset.theme).toBe('deep blue')
+  })
 })
 
 describe('custom storageKey', () => {
@@ -488,6 +538,16 @@ describe('setTheme', () => {
 })
 
 describe('inline script', () => {
+  test('applies the default theme before hydration for an invalid stored class', () => {
+    const { container } = render(<ThemeProvider attribute="class" defaultTheme="dark" />)
+    document.documentElement.removeAttribute('class')
+    localStorageMock.setItem('theme', 'dark light')
+
+    new Function(container.querySelector('script')!.textContent!)()
+
+    expect(document.documentElement.className).toBe('dark')
+  })
+
   test('should pass props to script', () => {
     act(() => {
       render(

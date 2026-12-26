@@ -1,4 +1,21 @@
+import type { Attribute, ThemeProviderProps } from './types'
+
+// Keep this self-contained so the inline script can use it before hydration.
+export const getStoredTheme = (
+  theme: string | null,
+  defaultTheme: string,
+  attribute: Attribute | Attribute[],
+  value?: ThemeProviderProps['value']
+) => {
+  if (!theme) return defaultTheme
+
+  // DOMTokenList rejects ASCII whitespace in the class after value mapping.
+  const usesClass = Array.isArray(attribute) ? attribute.includes('class') : attribute === 'class'
+  return usesClass && /[\t\n\f\r ]/.test(value?.[theme] || theme) ? defaultTheme : theme
+}
+
 export const script = (
+  getStoredTheme,
   attribute,
   storageKey,
   defaultTheme,
@@ -42,7 +59,8 @@ export const script = (
     updateDOM(forcedTheme)
   } else {
     try {
-      const themeName = localStorage.getItem(storageKey) || defaultTheme
+      const stored = localStorage.getItem(storageKey)
+      const themeName = getStoredTheme(stored, defaultTheme, attribute, value)
       const isSystem = enableSystem && themeName === 'system'
       const theme = isSystem ? getSystemTheme() : themeName
       updateDOM(theme)
